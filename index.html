@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Конвертер IDR ⇄ USD ⇄ UAH</title>
-<meta name="description" content="Швидкий конвертер індонезійських рупій (IDR), доларів США (USD) та українських гривень (UAH)." />
+<title>Конвертер IDR ⇄ USD ⇄ VND ⇄ UAH</title>
+<meta name="description" content="Швидкий конвертер індонезійських рупій (IDR), доларів США (USD), в'єтнамських донгів (VND) та українських гривень (UAH)." />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🇮🇩</text></svg>">
 <style>
   :root {
@@ -217,6 +217,11 @@
     margin-top: 24px;
   }
 
+  .results-secondary {
+    grid-template-columns: 1fr;
+    margin-top: 10px;
+  }
+
   .result {
     position: relative;
     background: rgba(6, 11, 24, 0.55);
@@ -237,6 +242,30 @@
 
   .result.usd::before { background: linear-gradient(90deg, #38bdf8, #818cf8); }
   .result.uah::before { background: linear-gradient(90deg, #facc15, #3b82f6); }
+  .result.vnd::before { background: linear-gradient(90deg, #ef4444, #facc15); }
+
+  .result.secondary {
+    background: rgba(6, 11, 24, 0.38);
+    border-color: rgba(255, 255, 255, 0.05);
+    padding: 14px 18px 12px;
+  }
+
+  .result.secondary .value-input {
+    font-size: clamp(18px, 4vw, 24px);
+  }
+
+  .result.secondary .sym {
+    font-size: 18px;
+  }
+
+  .secondary-label {
+    margin: 18px 0 0;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 600;
+  }
 
   .result:hover { border-color: rgba(255, 255, 255, 0.16); }
 
@@ -419,9 +448,9 @@
 <body>
   <div class="wrap">
     <header>
-      <div class="flag-row" aria-hidden="true">🇮🇩 ⇄ 🇺🇸 ⇄ 🇺🇦</div>
+      <div class="flag-row" aria-hidden="true">🇮🇩 ⇄ 🇺🇸 ⇄ 🇻🇳 ⇄ 🇺🇦</div>
       <h1>Конвертер <span class="grad">IDR</span></h1>
-      <p class="subtitle">Рупія ⇄ долар ⇄ гривня · редагуй будь-яке поле</p>
+      <p class="subtitle">Рупія ⇄ долар ⇄ донг ⇄ гривня · редагуй будь-яке поле</p>
     </header>
 
     <main class="card">
@@ -495,9 +524,34 @@
         </section>
       </div>
 
+      <p class="secondary-label">Другорядна валюта після долара</p>
+      <div class="results results-secondary">
+        <section class="result vnd secondary">
+          <div class="top">
+            <div class="cur"><span class="emoji" aria-hidden="true">🇻🇳</span> VND · донг</div>
+            <button class="copy-btn" data-copy="vnd" type="button" title="Скопіювати суму">копіювати</button>
+          </div>
+          <div class="value-line">
+            <span class="sym" aria-hidden="true">₫</span>
+            <input
+              class="value-input"
+              id="amount-vnd"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="0"
+              aria-label="Сума у в'єтнамських донгах"
+            />
+          </div>
+          <div class="unit" id="vnd-unit">в'єтнамських донгів</div>
+        </section>
+      </div>
+
       <div class="meta" id="rate-info">
         <div class="rates" id="rates">
           <span>1 USD = <b>—</b> IDR</span>
+          <span>1 USD = <b>—</b> VND</span>
           <span>1 UAH = <b>—</b> IDR</span>
         </div>
         <div class="status">
@@ -519,13 +573,15 @@
   "use strict";
 
   // ---- Орієнтовні курси за замовчуванням (IDR за 1 одиницю валюти) ----
-  var DEFAULTS = { USD: 15500, UAH: 370 };   // 1 USD ≈ 15 500 IDR, 1 UAH ≈ 370 IDR
+  var DEFAULTS = { USD: 15500, UAH: 370, VND_PER_IDR: 1.42 };   // 1 USD ≈ 15 500 IDR, 1 UAH ≈ 370 IDR, 1 IDR ≈ 1,42 VND
 
   var rates = {
     usdPerIdr: 1 / DEFAULTS.USD,
     uahPerIdr: 1 / DEFAULTS.UAH,
+    vndPerIdr: DEFAULTS.VND_PER_IDR,
     idrPerUsd: DEFAULTS.USD,
-    idrPerUah: DEFAULTS.UAH
+    idrPerUah: DEFAULTS.UAH,
+    vndPerUsd: DEFAULTS.USD * DEFAULTS.VND_PER_IDR
   };
 
   var state = { idr: 1000000, live: false, lastEdited: "idr" };
@@ -533,12 +589,14 @@
   var els = {
     idr: document.getElementById("amount-idr"),
     usd: document.getElementById("amount-usd"),
-    uah: document.getElementById("amount-uah")
+    uah: document.getElementById("amount-uah"),
+    vnd: document.getElementById("amount-vnd")
   };
 
   var idrShell = document.getElementById("idr-shell");
   var usdUnit = document.getElementById("usd-unit");
   var uahUnit = document.getElementById("uah-unit");
+  var vndUnit = document.getElementById("vnd-unit");
   var ratesBox = document.getElementById("rates");
   var dot = document.getElementById("dot");
   var statusText = document.getElementById("status-text");
@@ -617,21 +675,25 @@
     var idr = state.idr;
     var usd = idr * rates.usdPerIdr;
     var uah = idr * rates.uahPerIdr;
+    var vnd = idr * rates.vndPerIdr;
     var empty = !(idr > 0);
 
     if (except !== "idr") els.idr.value = empty ? "" : gb.format(Math.round(idr));
     if (except !== "usd") els.usd.value = empty ? "" : pretty(usd);
     if (except !== "uah") els.uah.value = empty ? "" : pretty(uah);
+    if (except !== "vnd") els.vnd.value = empty ? "" : gb.format(Math.round(vnd));
 
     idrShell.classList.toggle("has-value", !empty);
 
     usdUnit.textContent = plural(usd, "долар США", "долари США", "доларів США");
     uahUnit.textContent = plural(uah, "гривня", "гривні", "гривень");
+    vndUnit.textContent = plural(vnd, "в'єтнамський донг", "в'єтнамські донги", "в'єтнамських донгів");
   }
 
   function renderRates() {
     ratesBox.innerHTML =
       "<span>1 USD = <b>" + gb.format(Math.round(rates.idrPerUsd)) + "</b> IDR</span>" +
+      "<span>1 USD = <b>" + gb.format(Math.round(rates.vndPerUsd)) + "</b> VND</span>" +
       "<span>1 UAH = <b>" + gb.format(Math.round(rates.idrPerUah)) + "</b> IDR</span>";
   }
 
@@ -674,10 +736,26 @@
     render(key);
   }
 
+  function onVndInput() {
+    var vnd = parseIdr(els.vnd.value);
+    state.idr = vnd > 0 ? vnd / rates.vndPerIdr : 0;
+    state.lastEdited = "vnd";
+
+    var caretFromEnd = els.vnd.value.length - (els.vnd.selectionStart || 0);
+    els.vnd.value = vnd ? gb.format(vnd) : "";
+    var pos = els.vnd.value.length - caretFromEnd;
+    try {
+      els.vnd.setSelectionRange(Math.max(0, pos), Math.max(0, pos));
+    } catch (e) { /* ignore */ }
+
+    render("vnd");
+  }
+
   els.usd.addEventListener("input", function () { onMoneyInput("usd"); });
   els.uah.addEventListener("input", function () { onMoneyInput("uah"); });
+  els.vnd.addEventListener("input", onVndInput);
 
-  ["usd", "uah"].forEach(function (key) {
+  ["usd", "uah", "vnd"].forEach(function (key) {
     els[key].addEventListener("blur", function () {
       render(null);
     });
@@ -702,6 +780,7 @@
     els.idr.value = "";
     els.usd.value = "";
     els.uah.value = "";
+    els.vnd.value = "";
     render(null);
     els.idr.focus();
   });
@@ -710,10 +789,15 @@
   document.querySelectorAll(".copy-btn").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var which = btn.getAttribute("data-copy");
-      var value = which === "usd"
-        ? state.idr * rates.usdPerIdr
-        : state.idr * rates.uahPerIdr;
-      var text = pretty(value).replace(/\u00A0/g, " ");
+      var text;
+      if (which === "vnd") {
+        text = gb.format(Math.round(state.idr * rates.vndPerIdr)).replace(/\u00A0/g, " ");
+      } else {
+        var value = which === "usd"
+          ? state.idr * rates.usdPerIdr
+          : state.idr * rates.uahPerIdr;
+        text = pretty(value).replace(/\u00A0/g, " ");
+      }
 
       var done = function () {
         var old = btn.textContent;
@@ -746,19 +830,23 @@
   }
 
   function applyRates(payload, live) {
-    if (live && payload && payload.rates && payload.rates.USD && payload.rates.UAH) {
+    if (live && payload && payload.rates && payload.rates.USD && payload.rates.UAH && payload.rates.VND) {
       // API повертає кількість одиниць валюти за 1 IDR
       rates.usdPerIdr = payload.rates.USD;
       rates.uahPerIdr = payload.rates.UAH;
+      rates.vndPerIdr = payload.rates.VND;
       rates.idrPerUsd = 1 / payload.rates.USD;
       rates.idrPerUah = 1 / payload.rates.UAH;
+      rates.vndPerUsd = payload.rates.VND / payload.rates.USD;
       state.live = true;
       setStatus(true, "живий курс · " + timeNow());
     } else {
       rates.usdPerIdr = 1 / DEFAULTS.USD;
       rates.uahPerIdr = 1 / DEFAULTS.UAH;
+      rates.vndPerIdr = DEFAULTS.VND_PER_IDR;
       rates.idrPerUsd = DEFAULTS.USD;
       rates.idrPerUah = DEFAULTS.UAH;
+      rates.vndPerUsd = DEFAULTS.USD * DEFAULTS.VND_PER_IDR;
       state.live = false;
       setStatus(false, "орієнтовний курс · офлайн");
     }
@@ -768,6 +856,8 @@
       state.idr = parseMoney(els.usd.value) / rates.usdPerIdr;
     } else if (state.lastEdited === "uah") {
       state.idr = parseMoney(els.uah.value) / rates.uahPerIdr;
+    } else if (state.lastEdited === "vnd") {
+      state.idr = parseIdr(els.vnd.value) / rates.vndPerIdr;
     }
 
     renderRates();
